@@ -23,6 +23,12 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class SkillSwapRequestService {
 
+    private static final List<RequestStatus> OPEN_REQUEST_STATUSES = List.of(
+            RequestStatus.PENDING,
+            RequestStatus.TIME_SUGGESTED,
+            RequestStatus.PARTICIPANT_SUGGESTED
+    );
+
     private final SkillSwapRequestRepository repository;
 
     @Transactional
@@ -30,9 +36,10 @@ public class SkillSwapRequestService {
         if (senderId.equals(receiverId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot send a skill-swap request to yourself");
         }
-        // Duplicate request check
-        if (repository.existsBySenderIdAndReceiverIdAndSkillId(senderId, receiverId, dto.getSkillId())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Duplicate skill‑swap request already exists");
+        // Only block duplicate requests while an unresponded negotiation is still open
+        if (repository.existsBySenderIdAndReceiverIdAndSkillIdAndStatusIn(
+                senderId, receiverId, dto.getSkillId(), OPEN_REQUEST_STATUSES)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Duplicate skill-swap request already exists");
         }
         // Validate that end time is after start time
         if (!dto.getRequestedEndTime().isAfter(dto.getRequestedStartTime())) {
