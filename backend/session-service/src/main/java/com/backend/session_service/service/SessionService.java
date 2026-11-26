@@ -6,10 +6,12 @@ import com.backend.session_service.dto.SessionDto;
 import com.backend.session_service.entity.SessionEntity;
 import com.backend.session_service.entity.SessionStatus;
 import com.backend.session_service.exception.SessionNotFoundException;
+import com.backend.session_service.messaging.SessionCompletedEvent;
 import com.backend.session_service.repository.SessionRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -24,6 +26,7 @@ import java.util.UUID;
 public class SessionService {
 
     private final SessionRepository repository;
+    private final ApplicationEventPublisher eventPublisher;
 
     // Base Jitsi URL – can be overridden via application.properties
     @Value("${jitsi.base-url:https://meet.jit.si}")
@@ -37,8 +40,21 @@ public class SessionService {
         return new UUID(0L, id);
     }
 
+    /** Decode a platform numeric ID that was encoded via {@link #platformIdToUuid(Long)}. */
+    public static Long uuidToPlatformId(UUID uuid) {
+        if (uuid == null || uuid.getMostSignificantBits() != 0L || uuid.getLeastSignificantBits() < 0L) {
+            throw new IllegalArgumentException("Invalid encoded platform UUID: " + uuid);
+        }
+        return uuid.getLeastSignificantBits();
+    }
+
     @Transactional
     public SessionDto createSession(Long requestId, Long senderId, Long receiverId, String skillName) {
+        return createSession(requestId, senderId, receiverId, skillName, null);
+    }
+
+    @Transactional
+    public SessionDto createSession(Long requestId, Long senderId, Long receiverId, String skillName, Long skillId) {
         UUID sessionRequestId = platformIdToUuid(requestId);
         Optional<SessionEntity> existing = repository.findByRequestId(sessionRequestId);
         if (existing.isPresent()) {
@@ -50,6 +66,7 @@ public class SessionService {
         request.setSenderId(platformIdToUuid(senderId));
         request.setReceiverId(platformIdToUuid(receiverId));
         request.setSkillName(skillName);
+        request.setSkillId(skillId);
         return createSession(request);
     }
 
@@ -73,6 +90,7 @@ public class SessionService {
                 .senderId(req.getSenderId())
                 .receiverId(req.getReceiverId())
                 .skillName(req.getSkillName())
+                .skillId(req.getSkillId())
                 .status(SessionStatus.PENDING)
                 .meetingLink(placeholderLink)
                 .build();
@@ -128,8 +146,29 @@ public class SessionService {
         if (entity.getStatus() != SessionStatus.ACTIVE) {
             throw new IllegalStateException("Only ACTIVE sessions can be completed");
         }
+        Instant completedAt = Instant.now();
         entity.setStatus(SessionStatus.COMPLETED);
+        entity.setCompletedAt(completedAt);
         SessionEntity saved = repository.save(entity);
+
+        Long senderPlatformId = uuidToPlatformId(saved.getSenderId());
+        Long receiverPlatformId = uuidToPlatformId(saved.getReceiverId());
+        List<SessionCompletedEvent.TeachingResponsibility> responsibilities = saved.getSkillId() != null
+                ? List.of(SessionCompletedEvent.TeachingResponsibility.builder()
+                        .teacherId(receiverPlatformId)
+                        .skillIds(List.of(saved.getSkillId()))
+                        .build())
+                : List.of();
+
+        SessionCompletedEvent event = SessionCompletedEvent.builder()
+                .eventId(UUID.randomUUID())
+                .exchangeId(saved.getSessionId())
+                .completedAt(completedAt)
+                .participantIds(List.of(senderPlatformId, receiverPlatformId))
+                .teachingResponsibilities(responsibilities)
+                .build();
+        eventPublisher.publishEvent(event);
+
         return toDto(saved);
     }
 
@@ -158,11 +197,13 @@ public class SessionService {
         dto.setSenderId(e.getSenderId());
         dto.setReceiverId(e.getReceiverId());
         dto.setSkillName(e.getSkillName());
+        dto.setSkillId(e.getSkillId());
         dto.setSessionDate(e.getSessionDate());
         dto.setStartTime(e.getStartTime());
         dto.setEndTime(e.getEndTime());
         dto.setStatus(e.getStatus());
         dto.setMeetingLink(e.getMeetingLink());
+        dto.setCompletedAt(e.getCompletedAt());
         return dto;
     }
 }

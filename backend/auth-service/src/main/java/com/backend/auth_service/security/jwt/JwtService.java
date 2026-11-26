@@ -28,16 +28,29 @@ public class JwtService {
     
     //Generate the token and all process 
     public String generateToken(String email) {
+        return generateToken(email, null, null);
+    }
+
+    public String generateToken(String email, Long userId, String role) {
 
         Date now = new Date();
 
         Date expiryDate =
                 new Date(now.getTime() + expiration);
 
-        return Jwts.builder()
+        var builder = Jwts.builder()
                 .subject(email)
                 .issuedAt(now)
-                .expiration(expiryDate)
+                .expiration(expiryDate);
+
+        if (userId != null) {
+            builder.claim("userId", userId);
+        }
+        if (role != null && !role.isBlank()) {
+            builder.claim("role", role);
+        }
+
+        return builder
                 .signWith(getSigningKey())
                 .compact();
     }

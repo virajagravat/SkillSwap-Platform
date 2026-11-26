@@ -74,10 +74,11 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler{
         user.setGoogleId(googleId);
         user.setFullName(fullName);
         user.setProfilePicture(profilePicture);
-        userRepository.save(user);
+        user = userRepository.save(user);
 
-        // Generate our application's JWT
-        String token = jwtService.generateToken(email);
+        // Generate our application's JWT with userId and role claims for downstream services
+        String roleName = user.getRole() != null ? user.getRole().getName() : "USER";
+        String token = jwtService.generateToken(email, user.getId(), roleName);
 
         System.out.println("JWT GENERATED : " + token);
         clearAuthModeCookie(response);

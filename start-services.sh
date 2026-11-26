@@ -13,6 +13,7 @@ services=(
   "profile-service|backend/profile-service|profile-service.log|8087"
   "browse-skill-service|backend/browse-skill-service|browse-skill-service.log|8089"
   "skill-swap-request-service|backend/skill-swap-request-service|skill-swap-request-service.log|8090"
+  "session-service|backend/session-service|session-service.log|8091"
 )
 
 start_service() {

@@ -36,7 +36,11 @@ public class SessionController {
     public ResponseEntity<SessionDto> createFromAcceptedRequest(
             @Valid @RequestBody CreatePlatformSessionRequest request) {
         SessionDto dto = sessionService.createSession(
-                request.getRequestId(), request.getSenderId(), request.getReceiverId(), request.getSkillName());
+                request.getRequestId(),
+                request.getSenderId(),
+                request.getReceiverId(),
+                request.getSkillName(),
+                request.getSkillId());
         return ResponseEntity.ok(dto);
     }
 

@@ -40,6 +40,11 @@ public class SecurityConfig {
                                 "/api/browse/**",
                                 "/uploads/**"
                         ).permitAll()
+                        .pathMatchers(HttpMethod.GET,
+                                "/api/users/*/reviews",
+                                "/api/users/*/rating",
+                                "/api/skills/*/rating"
+                        ).permitAll()
                         .anyExchange().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 ->
@@ -54,7 +59,7 @@ public class SecurityConfig {
         CorsConfiguration corsConfig = new CorsConfiguration();
         corsConfig.setAllowedOrigins(List.of("http://localhost:5173", "http://localhost:5174"));
         corsConfig.setMaxAge(3600L);
-        corsConfig.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        corsConfig.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         corsConfig.setAllowedHeaders(List.of("*"));
         corsConfig.setAllowCredentials(true);
 

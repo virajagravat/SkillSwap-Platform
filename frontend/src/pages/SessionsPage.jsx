@@ -205,7 +205,7 @@ const SessionsPage = () => {
 
   const handleCreate = (request, skillName) => withAction(
     `create-${request.id}`,
-    () => createSessionFromRequest({ requestId: request.id, senderId: request.senderId, receiverId: request.receiverId, skillName: skillName || `Skill #${request.skillId}` }),
+    () => createSessionFromRequest({ requestId: request.id, senderId: request.senderId, receiverId: request.receiverId, skillName: skillName || `Skill #${request.skillId}`, skillId: request.skillId }),
     'Session created. Choose a time below.',
   );
 
