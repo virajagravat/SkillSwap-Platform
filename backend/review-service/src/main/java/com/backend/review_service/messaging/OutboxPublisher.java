@@ -37,7 +37,7 @@ public class OutboxPublisher {
     public static final Duration INITIAL_LEASE = Duration.ofSeconds(60);
     public static final Duration LEASE_RENEWAL_INTERVAL = Duration.ofSeconds(20);
     public static final Duration MAX_LEASE_RENEWAL_DURATION = Duration.ofMinutes(5);
-    public static final Duration PUBLISH_TIMEOUT = Duration.ofSeconds(10);
+    public static final long DEFAULT_PUBLISH_TIMEOUT_MS = 10_000L;
 
     private final UUID publisherId = UUID.randomUUID();
     private final AtomicBoolean shuttingDown = new AtomicBoolean(false);
@@ -54,6 +54,9 @@ public class OutboxPublisher {
 
     @Value("${outbox.publisher.enabled:true}")
     private boolean publisherEnabled;
+
+    @Value("${outbox.publisher.publish-timeout-ms:" + DEFAULT_PUBLISH_TIMEOUT_MS + "}")
+    private long publishTimeoutMs = DEFAULT_PUBLISH_TIMEOUT_MS;
 
     @Scheduled(fixedDelay = 5000)
     public void scheduledPollAndPublish() {
@@ -134,7 +137,7 @@ public class OutboxPublisher {
             });
 
             CorrelationData.Confirm confirm = correlationData.getFuture()
-                    .get(PUBLISH_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+                    .get(publishTimeoutMs, TimeUnit.MILLISECONDS);
             Instant completedAt = Instant.now();
             if (confirm != null && confirm.ack()) {
                 outboxStateService.recordConfirmed(attemptId, completedAt);
