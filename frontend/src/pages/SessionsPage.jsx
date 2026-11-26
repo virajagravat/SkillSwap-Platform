@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   CalendarDays,
   Check,
   Clock3,
   ExternalLink,
+  Star,
   LoaderCircle,
   Plus,
   RefreshCw,
@@ -132,6 +134,11 @@ const SessionCard = ({ item, userId, busy, onCreate, onSchedule, onCancel, onCom
                 )}
                 {session.status === 'ACTIVE' && (
                   <Button size="sm" variant="secondary" leftIcon={<Check className="h-4 w-4" />} isLoading={busy === `complete-${session.sessionId}`} onClick={() => onComplete(session.sessionId)}>Mark complete</Button>
+                )}
+                {session.status === 'COMPLETED' && (
+                  <Link to="/reviews">
+                    <Button size="sm" variant="outline" leftIcon={<Star className="h-4 w-4 text-terracotta-500" />}>Review session</Button>
+                  </Link>
                 )}
               </div>
             </div>

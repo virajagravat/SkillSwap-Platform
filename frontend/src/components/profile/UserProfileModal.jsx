@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { X, User, BookOpen, Sparkles, Send, Award, Calendar, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { X, User, BookOpen, Sparkles, Send, Award, Calendar, CheckCircle2, Loader2, RefreshCw, Star, MessageSquare } from 'lucide-react';
 import Card from '../ui/Card';
 import Button from '../ui/Button';
 import Avatar from '../ui/Avatar';
 import Badge from '../ui/Badge';
 import { getProfileByUserId, getProfileSkills, getFullPhotoUrl } from '../../services/profileApi';
+import { getUserRating, getPublicUserReviews } from '../../services/reviewApi';
 import { useAuth } from '../../contexts/AuthContext';
 
 const UserProfileModal = ({ isOpen, onClose, userId, teacherName, offeredSkillId, offeredSkillName, onSendSwapRequest }) => {
@@ -13,6 +14,42 @@ const UserProfileModal = ({ isOpen, onClose, userId, teacherName, offeredSkillId
   const [userSkills, setUserSkills] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [ratingSummary, setRatingSummary] = useState(null);
+  const [publicReviews, setPublicReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !userId) return;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) setReviewsLoading(true);
+    });
+    Promise.allSettled([
+      getUserRating(userId),
+      getPublicUserReviews(userId, 0, 3),
+    ]).then(([ratingResult, reviewsResult]) => {
+      if (cancelled) return;
+      if (ratingResult.status === 'fulfilled') {
+        setRatingSummary(ratingResult.value);
+      } else {
+        setRatingSummary(null);
+      }
+      if (reviewsResult.status === 'fulfilled') {
+        const content = Array.isArray(reviewsResult.value?.content)
+          ? reviewsResult.value.content
+          : Array.isArray(reviewsResult.value)
+            ? reviewsResult.value
+            : [];
+        setPublicReviews(content);
+      } else {
+        setPublicReviews([]);
+      }
+      setReviewsLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, userId]);
 
   useEffect(() => {
     if (!isOpen || !userId) return;
@@ -198,8 +235,65 @@ const UserProfileModal = ({ isOpen, onClose, userId, teacherName, offeredSkillId
                   <span className="text-slate-400 flex items-center gap-1">
                     <Award className="w-3.5 h-3.5 text-amber-500" /> Rating & Reviews
                   </span>
-                  <span className="font-semibold text-slate-700 dark:text-slate-200">5.0 ★★★★★ (New Teacher)</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {reviewsLoading
+                      ? 'Loading rating...'
+                      : ratingSummary && ratingSummary.totalReviews > 0
+                        ? `★ ${Number(ratingSummary.averageRating).toFixed(1)} (${ratingSummary.totalReviews} ${ratingSummary.totalReviews === 1 ? 'review' : 'reviews'})`
+                        : 'No reviews yet'}
+                  </span>
                 </div>
+              </div>
+
+              {/* Recent Public Reviews */}
+              <div className="space-y-3 pt-1">
+                <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <MessageSquare className="w-4 h-4 text-terracotta-500" /> Recent Reviews ({ratingSummary?.totalReviews ?? publicReviews.length})
+                </h4>
+                {reviewsLoading ? (
+                  <p className="text-xs text-slate-400">Loading recent reviews...</p>
+                ) : publicReviews.length === 0 ? (
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-400 italic">
+                    No published reviews yet for this member.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {publicReviews.map((review) => (
+                      <div
+                        key={review.reviewId}
+                        className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <Star
+                                key={star}
+                                className={`w-3.5 h-3.5 ${
+                                  star <= (review.overallRating || 0)
+                                    ? 'text-amber-500 fill-amber-500'
+                                    : 'text-slate-300 dark:text-slate-600'
+                                }`}
+                              />
+                            ))}
+                            <span className="ml-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                              {review.overallRating}/5
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-slate-400">
+                            {review.publishedAt
+                              ? new Date(review.publishedAt).toLocaleDateString()
+                              : 'Verified review'}
+                          </span>
+                        </div>
+                        {review.feedback && (
+                          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                            {review.feedback}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </>
           )}
