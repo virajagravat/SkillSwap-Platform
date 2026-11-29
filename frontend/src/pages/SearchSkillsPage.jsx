@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Search, X, ChevronLeft, ChevronRight, Eye, Send, Sparkles, RefreshCw, User } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
@@ -13,10 +14,15 @@ import SwapRequestDialog from '../components/skill-swap/SwapRequestDialog';
 import UserProfileModal from '../components/profile/UserProfileModal';
 
 const SearchSkillsPage = () => {
-  const [searchQuery, setSearchQuery] = useState('Java');
-  const [debouncedQuery, setDebouncedQuery] = useState('Java');
+  const [searchParams] = useSearchParams();
+  const urlQuery = searchParams.get('query')?.trim() || '';
+  const initialQuery = urlQuery || 'Java';
+
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
   const [currentPage, setCurrentPage] = useState(0);
   const pageSize = 6;
+  const lastSyncedUrlQueryRef = useRef(urlQuery);
 
   const [selectedTeacher, setSelectedTeacher] = useState(null);
 
@@ -34,6 +40,22 @@ const SearchSkillsPage = () => {
   const { showToast } = useToast();
   const { user } = useAuth();
   const searchInputRef = useRef(null);
+
+  // Sync URL ?query= changes (e.g., when searching again from top Navbar while already on /skills)
+  useEffect(() => {
+    if (!urlQuery || urlQuery === lastSyncedUrlQueryRef.current) return;
+    lastSyncedUrlQueryRef.current = urlQuery;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      setSearchQuery(urlQuery);
+      setDebouncedQuery(urlQuery);
+      setCurrentPage(0);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [urlQuery]);
 
   // Debounce search query input (350ms)
   useEffect(() => {
