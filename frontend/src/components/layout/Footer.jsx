@@ -34,11 +34,6 @@ const Footer = () => {
                 </Link>
               </li>
               <li>
-                <Link to="/matches" className="hover:text-terracotta-500 transition-colors">
-                  Smart Match Engine
-                </Link>
-              </li>
-              <li>
                 <Link to="/sessions" className="hover:text-terracotta-500 transition-colors">
                   Live Video Swaps
                 </Link>
