@@ -3,7 +3,6 @@ import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
   Search,
-  Zap,
   Inbox,
   Calendar,
   Star,
@@ -17,7 +16,6 @@ import { cn } from '../../utils/cn';
 const navItems = [
   { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { path: '/skills', label: 'Browse Skills', icon: Search },
-  { path: '/matches', label: 'Smart Matches', icon: Zap, badge: 'AI' },
   { path: '/requests', label: 'Swap Requests', icon: Inbox },
   { path: '/sessions', label: 'Sessions', icon: Calendar },
   { path: '/reviews', label: 'Reviews', icon: Star },

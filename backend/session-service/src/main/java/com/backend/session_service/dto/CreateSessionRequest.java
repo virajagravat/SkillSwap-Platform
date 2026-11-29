@@ -12,6 +12,7 @@ public class CreateSessionRequest {
     private UUID receiverId;
     @NotNull
     private String skillName;
+    private Long skillId;
 
     // Getters and Setters (Lombok could be used, but explicit for clarity)
     public UUID getRequestId() { return requestId; }
@@ -22,4 +23,6 @@ public class CreateSessionRequest {
     public void setReceiverId(UUID receiverId) { this.receiverId = receiverId; }
     public String getSkillName() { return skillName; }
     public void setSkillName(String skillName) { this.skillName = skillName; }
+    public Long getSkillId() { return skillId; }
+    public void setSkillId(Long skillId) { this.skillId = skillId; }
 }

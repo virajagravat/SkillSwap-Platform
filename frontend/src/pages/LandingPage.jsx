@@ -128,10 +128,10 @@ const LandingPage = () => {
               2
             </div>
             <h3 className="text-lg font-bold font-serif text-slate-900 dark:text-slate-100">
-              Get Smart Matches
+              Browse & Request Swaps
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Our matchmaking algorithm pairs you with peers whose teach/learn preferences overlap with yours.
+              Browse peer skills in the catalog and send a swap request with your preferred date and time.
             </p>
           </Card>
 

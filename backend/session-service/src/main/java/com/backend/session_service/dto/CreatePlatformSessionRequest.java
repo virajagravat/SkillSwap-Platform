@@ -12,6 +12,7 @@ public class CreatePlatformSessionRequest {
     private Long receiverId;
     @NotBlank
     private String skillName;
+    private Long skillId;
 
     public Long getRequestId() { return requestId; }
     public void setRequestId(Long requestId) { this.requestId = requestId; }
@@ -21,4 +22,6 @@ public class CreatePlatformSessionRequest {
     public void setReceiverId(Long receiverId) { this.receiverId = receiverId; }
     public String getSkillName() { return skillName; }
     public void setSkillName(String skillName) { this.skillName = skillName; }
+    public Long getSkillId() { return skillId; }
+    public void setSkillId(Long skillId) { this.skillId = skillId; }
 }

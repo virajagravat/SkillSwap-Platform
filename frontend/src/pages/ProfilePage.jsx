@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import {
   User,
   Sparkles,
@@ -14,6 +15,8 @@ import {
   Loader2,
   RefreshCw,
   Award,
+  Star,
+  MessageSquare,
   Globe
 } from 'lucide-react';
 import Card from '../components/ui/Card';
@@ -23,6 +26,7 @@ import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { getUserRating, getPublicUserReviews } from '../services/reviewApi';
 import {
   getProfileByUserId,
   createProfile,
@@ -44,7 +48,10 @@ const ProfilePage = () => {
   const [skills, setSkills] = useState([]);
   const [loading, setLoading] = useState(true);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [activeTab, setActiveTab] = useState('teach'); // 'teach' | 'learn' | 'settings'
+  const [activeTab, setActiveTab] = useState('teach'); // 'teach' | 'learn' | 'reviews' | 'settings'
+  const [userRating, setUserRating] = useState(null);
+  const [receivedReviews, setReceivedReviews] = useState([]);
+  const [loadingReviews, setLoadingReviews] = useState(false);
 
   // Edit Profile Modal
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -120,8 +127,53 @@ const ProfilePage = () => {
     }
   };
 
+  const loadReviewSummary = async (targetUserId = user?.id || 1) => {
+    setLoadingReviews(true);
+    try {
+      const [ratingResult, reviewsResult] = await Promise.allSettled([
+        getUserRating(targetUserId),
+        getPublicUserReviews(targetUserId, 0, 5),
+      ]);
+      setUserRating(ratingResult.status === 'fulfilled' ? ratingResult.value : null);
+      if (reviewsResult.status === 'fulfilled') {
+        const content = Array.isArray(reviewsResult.value?.content)
+          ? reviewsResult.value.content
+          : Array.isArray(reviewsResult.value)
+            ? reviewsResult.value
+            : [];
+        setReceivedReviews(content);
+      } else {
+        setReceivedReviews([]);
+      }
+    } finally {
+      setLoadingReviews(false);
+    }
+  };
+
   useEffect(() => {
     loadProfileData();
+    const targetUserId = user?.id || 1;
+    let cancelled = false;
+    Promise.allSettled([
+      getUserRating(targetUserId),
+      getPublicUserReviews(targetUserId, 0, 5),
+    ]).then(([ratingResult, reviewsResult]) => {
+      if (cancelled) return;
+      setUserRating(ratingResult.status === 'fulfilled' ? ratingResult.value : null);
+      if (reviewsResult.status === 'fulfilled') {
+        const content = Array.isArray(reviewsResult.value?.content)
+          ? reviewsResult.value.content
+          : Array.isArray(reviewsResult.value)
+            ? reviewsResult.value
+            : [];
+        setReceivedReviews(content);
+      } else {
+        setReceivedReviews([]);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [user?.id]);
 
   // Ensure active profile ID exists or create it
@@ -412,10 +464,14 @@ const ProfilePage = () => {
 
             <div className="text-center p-3 rounded-xl bg-slate-50/70 dark:bg-slate-800/50 backdrop-blur-xs">
               <span className="block text-xl font-bold text-emerald-600 dark:text-emerald-400">
-                ★ 5.0
+                {userRating && userRating.totalReviews > 0
+                  ? `★ ${Number(userRating.averageRating).toFixed(1)}`
+                  : '—'}
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                Member Rating
+                {userRating && userRating.totalReviews > 0
+                  ? `Member Rating (${userRating.totalReviews})`
+                  : 'No Reviews Yet'}
               </span>
             </div>
           </div>
@@ -423,10 +479,10 @@ const ProfilePage = () => {
       </div>
 
       {/* Instagram Feed / Grid Style Tab Navigation */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800">
+      <div className="flex border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
         <button
           onClick={() => setActiveTab('teach')}
-          className={`flex-1 py-3 text-center text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors ${
+          className={`flex-1 min-w-[140px] py-3 text-center text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors ${
             activeTab === 'teach'
               ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400'
               : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400'
@@ -438,7 +494,7 @@ const ProfilePage = () => {
 
         <button
           onClick={() => setActiveTab('learn')}
-          className={`flex-1 py-3 text-center text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors ${
+          className={`flex-1 min-w-[150px] py-3 text-center text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors ${
             activeTab === 'learn'
               ? 'border-terracotta-500 text-terracotta-600 dark:text-terracotta-400'
               : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400'
@@ -449,8 +505,20 @@ const ProfilePage = () => {
         </button>
 
         <button
+          onClick={() => setActiveTab('reviews')}
+          className={`flex-1 min-w-[130px] py-3 text-center text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors ${
+            activeTab === 'reviews'
+              ? 'border-amber-500 text-amber-600 dark:text-amber-400'
+              : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400'
+          }`}
+        >
+          <Star className="w-4 h-4 text-amber-500" />
+          Reviews ({userRating?.totalReviews ?? receivedReviews.length})
+        </button>
+
+        <button
           onClick={() => setActiveTab('settings')}
-          className={`flex-1 py-3 text-center text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors ${
+          className={`flex-1 min-w-[130px] py-3 text-center text-sm font-semibold flex items-center justify-center gap-2 border-b-2 transition-colors ${
             activeTab === 'settings'
               ? 'border-slate-800 text-slate-900 dark:border-slate-200 dark:text-slate-100'
               : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400'
@@ -595,7 +663,93 @@ const ProfilePage = () => {
         </Card>
       )}
 
-      {/* TAB CONTENT 3: PROFILE SETTINGS */}
+      {/* TAB CONTENT 3: REVIEWS RECEIVED */}
+      {activeTab === 'reviews' && (
+        <Card glass className="p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-bold font-serif text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <MessageSquare className="w-5 h-5 text-terracotta-500" />
+                Reviews Received
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {userRating && userRating.totalReviews > 0
+                  ? `Average ★ ${Number(userRating.averageRating).toFixed(2)} across ${userRating.totalReviews} published ${userRating.totalReviews === 1 ? 'review' : 'reviews'}.`
+                  : 'Published feedback from your completed skill swaps appears here.'}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => loadReviewSummary()}
+                isLoading={loadingReviews}
+                leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+              >
+                Refresh
+              </Button>
+              <Link to="/reviews">
+                <Button variant="primary" size="sm" leftIcon={<Star className="w-3.5 h-3.5" />}>
+                  Open Reviews Hub
+                </Button>
+              </Link>
+            </div>
+          </div>
+
+          {receivedReviews.length === 0 ? (
+            <div className="text-center py-10 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl space-y-2">
+              <Star className="w-8 h-8 mx-auto text-amber-400 opacity-70" />
+              <p className="text-sm text-slate-600 dark:text-slate-300 font-medium">
+                No published reviews yet.
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Complete sessions and exchange blind reviews with your learning partners.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {receivedReviews.map((review) => (
+                <div
+                  key={review.reviewId}
+                  className="p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="amber" size="sm">
+                        ★ {review.overallRating}/5
+                      </Badge>
+                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        Member #{review.reviewerId}
+                      </span>
+                    </div>
+                    <span className="text-xs text-slate-400">
+                      {review.publishedAt
+                        ? `Published ${new Date(review.publishedAt).toLocaleDateString()}`
+                        : 'Published'}
+                    </span>
+                  </div>
+                  {review.feedback && (
+                    <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                      {review.feedback}
+                    </p>
+                  )}
+                  {Array.isArray(review.skillRatings) && review.skillRatings.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {review.skillRatings.map((sr) => (
+                        <Badge key={sr.skillRatingId || sr.skillId} variant="terracotta" size="sm">
+                          Skill #{sr.skillId}: ★ {sr.rating}/5
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* TAB CONTENT 4: PROFILE SETTINGS */}
       {activeTab === 'settings' && (
         <Card glass className="p-6 space-y-6">
           <h3 className="text-lg font-bold font-serif text-slate-900 dark:text-slate-100 flex items-center gap-2">

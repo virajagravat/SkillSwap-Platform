@@ -5,7 +5,6 @@ import MainLayout from '../components/layout/MainLayout';
 import LandingPage from '../pages/LandingPage';
 import DashboardPage from '../pages/DashboardPage';
 import SearchSkillsPage from '../pages/SearchSkillsPage';
-import SmartMatchesPage from '../pages/SmartMatchesPage';
 import SkillRequestsPage from '../pages/SkillRequestsPage';
 import SessionsPage from '../pages/SessionsPage';
 import ReviewsPage from '../pages/ReviewsPage';
@@ -65,14 +64,6 @@ const AppRoutes = () => {
             }
           />
           <Route path="skills" element={<SearchSkillsPage />} />
-          <Route
-            path="matches"
-            element={
-              <ProtectedRoute>
-                <SmartMatchesPage />
-              </ProtectedRoute>
-            }
-          />
           <Route
             path="requests"
             element={

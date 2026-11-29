@@ -1,8 +1,10 @@
 package com.backend.skill_swap_request_service.repository;
 
 import com.backend.skill_swap_request_service.entity.SkillSwapRequest;
+import com.backend.skill_swap_request_service.enums.RequestStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
+import java.util.Collection;
 import java.util.List;
 /**
  * Basic CRUD + two convenience finder methods.
@@ -17,6 +19,7 @@ public interface SkillSwapRequestRepository
     /** All requests where the given user is the sender */
     List<SkillSwapRequest> findBySenderId(Long senderId);
 
-    /** Check for duplicate request */
-    boolean existsBySenderIdAndReceiverIdAndSkillId(Long senderId, Long receiverId, Long skillId);
+    /** Check for an open/pending duplicate request */
+    boolean existsBySenderIdAndReceiverIdAndSkillIdAndStatusIn(
+            Long senderId, Long receiverId, Long skillId, Collection<RequestStatus> statuses);
 }

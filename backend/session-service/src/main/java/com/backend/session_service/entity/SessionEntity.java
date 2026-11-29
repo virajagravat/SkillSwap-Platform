@@ -34,6 +34,12 @@ public class SessionEntity {
     @Column(name = "skill_name", nullable = false)
     private String skillName;
 
+    @Column(name = "skill_id")
+    private Long skillId;
+
+    @Column(name = "completed_at")
+    private Instant completedAt;
+
     @Column(name = "session_date", nullable = true)
     private LocalDate sessionDate;
 
